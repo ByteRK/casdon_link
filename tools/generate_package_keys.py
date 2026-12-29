@@ -5,8 +5,8 @@
     python tools/generate_package_keys.py [--force]
 
 默认输出：
-    tools/keys/package-signing-private.pem   （私钥，勿提交，移入离线环境保管）
-    app/src/main/assets/package-signing-public.pem（公钥，随 App 构建）
+    keys/package-signing-private.pem   （私钥，勿提交，移入离线环境保管）
+    keys/package-signing-public.pem    （公钥，随仓库提交，构建时打入 App）
 
 依赖：
     python -m pip install -r tools/requirements.txt
@@ -31,8 +31,8 @@ except ImportError:
     )
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PRIVATE = ROOT / "tools/keys/package-signing-private.pem"
-DEFAULT_PUBLIC = ROOT / "app/src/main/assets/package-signing-public.pem"
+DEFAULT_PRIVATE = ROOT / "keys/package-signing-private.pem"
+DEFAULT_PUBLIC = ROOT / "keys/package-signing-public.pem"
 
 
 def main() -> None:

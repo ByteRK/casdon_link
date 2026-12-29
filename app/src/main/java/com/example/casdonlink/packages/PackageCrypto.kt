@@ -21,7 +21,9 @@ class PackageDecryptException(message: String) : Exception(message)
 /**
  * 官方签名公钥与包级密钥。
  *
- * 公钥来自 APK assets 中的 `package-signing-public.pem`；私钥只存在于官方打包环境。
+ * 公钥来自 APK assets 中的 `package-signing-public.pem`（构建时由仓库根目录
+ * `keys/package-signing-public.pem` 同步）；私钥 `keys/package-signing-private.pem`
+ * 只存在于本机/受控打包环境，不随 Git 提交。
  * `keyId` 取公钥 DER 的 SHA-256 前 4 字节，用于识别签名密钥。
  *
  * 载荷加密使用随机 DEK + 由公钥派生的 KEK。公钥不是秘密，因此载荷加密只能阻止

@@ -1,6 +1,13 @@
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 plugins {
     // AGP 9 起 Kotlin 编译由 AGP 内置（built-in Kotlin）提供，不再需要 kotlin-android 插件。
@@ -15,8 +22,8 @@ val buildTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(buildM
 // 版本号规范（见 docs/TECHNICAL_DESIGN.md 第 11 节）：MAJOR.MINOR.PATCH，每次改动必须递增其一。
 //   MAJOR 不兼容变更 / MINOR 新增功能 / PATCH 修复、样式与重构；一批改动按其中最高级别递增。
 val appMajor = 3
-val appMinor = 5
-val appPatch = 0
+val appMinor = 6
+val appPatch = 3
 val appVersionName = "$appMajor.$appMinor.$appPatch"
 // versionCode 由版本名派生，避免两者不同步：MAJOR*10000 + MINOR*100 + PATCH。
 val appVersionCode = appMajor * 10000 + appMinor * 100 + appPatch
@@ -25,6 +32,38 @@ val appVersionCode = appMajor * 10000 + appMinor * 100 + appPatch
 val authBaseUrlOverride = (project.findProperty("authBaseUrl") as String?).orEmpty()
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
+
+// 仅 debug 构建可覆盖机型规则云端地址；release 始终使用代码内混淆后的生产地址。
+val profileBaseUrlOverride = (project.findProperty("profileBaseUrl") as String?).orEmpty()
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
+// 统一签名密钥目录：公私钥都在仓库根目录 keys/；私钥由 .gitignore 忽略。
+// 构建时只把公钥同步进生成的 assets 目录，避免把私钥打进 APK。
+val signingPublicKey = rootProject.layout.projectDirectory.file("keys/package-signing-public.pem")
+val generatedSigningAssetsDir = layout.buildDirectory.dir("generated/signingAssets")
+abstract class SyncSigningPublicKey : DefaultTask() {
+    @get:InputFile
+    abstract val publicKey: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val source = publicKey.get().asFile
+        require(source.isFile) { "缺少统一签名公钥：${source.absolutePath}" }
+        val destination = outputDir.get().asFile
+        if (destination.exists()) destination.deleteRecursively()
+        destination.mkdirs()
+        source.copyTo(File(destination, source.name), overwrite = true)
+    }
+}
+
+val syncSigningPublicKey = tasks.register<SyncSigningPublicKey>("syncSigningPublicKey") {
+    publicKey.set(signingPublicKey)
+    outputDir.set(generatedSigningAssetsDir)
+}
 
 android {
     namespace = "com.example.casdonlink"
@@ -42,6 +81,8 @@ android {
         buildConfigField("String", "BUILD_TIME", "\"$buildTime\"")
         // 授权服务本地联调地址；默认空串，release 不会使用它。
         buildConfigField("String", "AUTH_BASE_URL_OVERRIDE", "\"$authBaseUrlOverride\"")
+        // 机型规则云端联调地址；默认空串，release 不会使用它。
+        buildConfigField("String", "PROFILE_BASE_URL_OVERRIDE", "\"$profileBaseUrlOverride\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,6 +111,10 @@ android {
 // AGP 9 移除了旧版 applicationVariants 变体 API，改用 androidComponents 的 VariantOutput.outputFileName。
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            syncSigningPublicKey,
+            SyncSigningPublicKey::outputDir
+        )
         variant.outputs.forEach { output ->
             output.outputFileName.set(
                 "CasdonLink_${variant.buildType}_V${appVersionName}_${apkTimestamp}.apk"
@@ -87,6 +132,8 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     testImplementation(libs.junit)
+    // JVM 单元测试使用真实 org.json 实现（android.jar 中只有抛异常的桩）。
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

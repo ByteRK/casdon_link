@@ -2,8 +2,41 @@
   "formatVersion": 1,
   "profiles": [
     {
+      "id": "x100mee",
+      "name": "旗舰洗碗机 X100Mee",
+      "priority": 100,
+      "match": {
+        "all": [
+          { "path": "/userdata/app/G200Pro", "op": "EXECUTABLE" }
+        ],
+        "none": []
+      },
+      "license": {
+        "pid": "jS8x0KtQ",
+        "networkInterface": "wlan0",
+        "targetPath": "/userdata/devices.xml",
+        "contentTemplate": "<sections>\n<section name=\"init\">\n<item name=\"uuid\">{{did}}</item>\n<item name=\"key\">{{license}}</item>\n<item name=\"pid\">{{pid}}</item>\n</section>\n</sections>",
+        "read": {
+          "pidPattern": "<item name=\"pid\">([^<]*)</item>",
+          "didPattern": "<item name=\"uuid\">([^<]*)</item>",
+          "licensePattern": "<item name=\"key\">([^<]*)</item>"
+        }
+      },
+      "quickActions": [
+        {
+          "title": "调试操作",
+          "actions": [
+            { "id": "stop_app", "label": "结束应用", "command": "sh /userdata/app/stop.sh", "output": true },
+            { "id": "start_app", "label": "启动应用", "command": "sh /userdata/app/start.sh &", "confirm": true },
+            { "id": "stop_factory", "label": "结束产测", "command": "rm /userdata/app/MODE_TEST_ON_1" },
+            { "id": "start_factory", "label": "启动产测", "command": "touch /userdata/app/MODE_TEST_ON_1" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "z200muse",
-      "name": "旗舰洗碗机 Z200Muse",
+      "name": "高端洗碗机 Z200Muse",
       "priority": 100,
       "match": {
         "all": [
@@ -26,24 +59,10 @@
         {
           "title": "调试操作",
           "actions": [
-            { "id": "show_test", "label": "查看测试文件", "command": "ls -l /userdata/test.txt", "output": true },
-            { "id": "touch_test", "label": "创建测试文件", "command": "touch /userdata/test.txt" },
-            { "id": "rm_test", "label": "删除测试文件", "command": "rm -f /userdata/test.txt", "confirm": true, "danger": true },
-            { "id": "run_script", "label": "运行测试脚本", "command": "sh /tmp/test.sh", "output": true, "confirm": true }
-          ]
-        },
-        {
-          "title": "授权维护",
-          "actions": [
-            {
-              "id": "clear_license",
-              "label": "清除授权码",
-              "description": "删除设备上的授权文件并重启设备，重启后设备为未授权状态，可重新补发授权码。",
-              "command": "rm -f /userdata/devices.xml",
-              "confirm": true,
-              "danger": true,
-              "reboot": true
-            }
+            { "id": "stop_app", "label": "结束应用", "command": "sh /userdata/app/stop.sh", "output": true },
+            { "id": "start_app", "label": "启动应用", "command": "sh /userdata/app/start.sh &", "confirm": true },
+            { "id": "stop_factory", "label": "结束产测", "command": "rm /userdata/app/MODE_TEST_ON_1" },
+            { "id": "start_factory", "label": "启动产测", "command": "touch /userdata/app/MODE_TEST_ON_1" }
           ]
         }
       ]
@@ -70,20 +89,6 @@
         }
       },
       "quickActions": [
-        {
-          "title": "授权维护",
-          "actions": [
-            {
-              "id": "clear_license",
-              "label": "清除授权码",
-              "description": "删除设备上的授权文件并重启设备，重启后设备为未授权状态，可重新补发授权码。",
-              "command": "rm -f /userdata/devices.xml",
-              "confirm": true,
-              "danger": true,
-              "reboot": true
-            }
-          ]
-        }
       ]
     },
     {
@@ -108,20 +113,6 @@
         }
       },
       "quickActions": [
-        {
-          "title": "授权维护",
-          "actions": [
-            {
-              "id": "clear_license",
-              "label": "清除授权码",
-              "description": "删除设备上的授权文件并重启设备，重启后设备为未授权状态，可重新补发授权码。",
-              "command": "rm -f /userdata/devices.xml",
-              "confirm": true,
-              "danger": true,
-              "reboot": true
-            }
-          ]
-        }
       ]
     },
     {
@@ -146,20 +137,6 @@
         }
       },
       "quickActions": [
-        {
-          "title": "授权维护",
-          "actions": [
-            {
-              "id": "clear_license",
-              "label": "清除授权码",
-              "description": "删除设备上的授权文件并重启设备，重启后设备为未授权状态，可重新补发授权码。",
-              "command": "rm -f /userdata/devices.xml",
-              "confirm": true,
-              "danger": true,
-              "reboot": true
-            }
-          ]
-        }
       ]
     },
     {
@@ -184,20 +161,6 @@
         }
       },
       "quickActions": [
-        {
-          "title": "授权维护",
-          "actions": [
-            {
-              "id": "clear_license",
-              "label": "清除授权码",
-              "description": "删除设备上的授权文件并重启设备，重启后设备为未授权状态，可重新补发授权码。",
-              "command": "rm -f /userdata/devices.xml",
-              "confirm": true,
-              "danger": true,
-              "reboot": true
-            }
-          ]
-        }
       ]
     }
   ]

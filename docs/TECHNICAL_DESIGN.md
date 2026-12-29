@@ -214,7 +214,11 @@ Material Design 3 约束：
 
 ### 12.1 目标与边界
 
-设备页在连接后自动识别机型，命中规则时在 IP 旁显示机型名，并提供“补发授权码”和“快捷操作”。规则随 APK 内置在 `assets/profiles.json`，当前不开放外部导入；后续如需签名导入，可复用解析校验层并增加来源与版本字段。
+设备页在连接后自动识别机型，命中规则时在 IP 旁显示机型名，并提供“补发授权码”和“快捷操作”。规则来源优先级为：验签通过的云端缓存 → APK 内置 `assets/profiles.json`。云端接口为 `GET /api/device/casdon_link/profiles/v1/latest`（生产地址内置，debug 可用 `-PprofileBaseUrl` 覆盖），返回 `casdonlink.profiles` v1 签名包。
+
+云端规则校验顺序：包结构/版本 → 包内 `keyId` 匹配内置公钥 → payload base64 → SHA-256 → RSA-SHA256 签名 → payload 的 `formatVersion` 与 `configVersion` → `configVersion` 必须高于本地缓存版本（防降级）→ `DeviceProfileParser` 解析。机型规则与修复包共用同一把 RSA 密钥（当前 keyId `b4f58297`），统一公私钥放在仓库根目录 `keys/`（私钥 `keys/package-signing-private.pem` 由 `.gitignore` 忽略，公钥 `keys/package-signing-public.pem` 随仓库提交）；Gradle 构建时把公钥同步为 APK 的 `assets/package-signing-public.pem`，App 直接用该公钥验签，不另维护规则公钥；包内 `keyId` 必须与内置公钥一致，其余字段不参与信任判断。
+
+验签通过后把签名包写入 `filesDir/profiles/latest.json`（临时文件 fsync 后原子重命名），下一次加载优先使用并重新验签；网络失败、404、验签失败、格式不支持或版本降级都保留上一份有效缓存。启动应用、进入设备页和设置页“检查更新”会触发拉取，请求携带 `If-None-Match`，304 时直接沿用缓存；设备页在规则更新后会按新规则重新识别当前设备。
 
 识别只使用**只读文件检查**（`test -e/-f/-x`），规则里不写 shell 命令。这样即使规则文件泄露或被替换，也不会在连接阶段自动执行任意命令。
 
@@ -285,8 +289,7 @@ Material Design 3 约束：
 
 ### 12.7 当前限制
 
-- 规则只内置，新增机型需要随 APK 发版；签名导入尚未实现。
+- 云端规则可在设置页手动检查更新，启动/连接时也会后台检查；无网络、服务不可用或校验失败时使用上一份有效缓存，仍不可用则回退内置规则。内置规则仍随 APK 发版作为离线兜底。
 - 设备重启后若 DHCP 更换 IP，App 无法自动发现，只能提示用户重新连接。
 - 授权记录中的完整授权码会随用户主动导出而离开本机，页面已提示按敏感文件保管。
 - 快捷操作只执行规则内置命令队列，不支持运行时参数输入。
-

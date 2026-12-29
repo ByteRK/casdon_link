@@ -122,6 +122,32 @@
 
                 <TextView
                     style="@style/Text.CasdonLink.Label"
+                    android:text="机型规则" />
+
+                <TextView
+                    android:id="@+id/settingsProfileValue"
+                    style="@style/Text.CasdonLink.MultilineBody"
+                    android:layout_marginTop="10dp" />
+
+                <TextView
+                    android:id="@+id/settingsProfileStatus"
+                    style="@style/Text.CasdonLink.MultilineCaption"
+                    android:layout_marginTop="@dimen/space_sm"
+                    android:text="尚未检查云端规则" />
+
+                <Button
+                    android:id="@+id/settingsCheckProfiles"
+                    style="@style/Widget.CasdonLink.Button.Small"
+                    android:layout_marginTop="@dimen/space_md"
+                    android:text="检查更新" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Widget.CasdonLink.Card"
+                android:layout_marginTop="@dimen/space_lg">
+
+                <TextView
+                    style="@style/Text.CasdonLink.Label"
                     android:text="设备修复缓存" />
 
                 <TextView

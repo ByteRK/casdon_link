@@ -5,7 +5,7 @@
     python tools/unpack_repair_package.py --input ./my-package.clpkg --output-dir ./my-package
     python tools/unpack_repair_package.py --input ./my-package.clpkg --output-zip ./my-package.zip
 
-默认使用 app/src/main/assets/package-signing-public.pem 验签。
+默认使用 keys/package-signing-public.pem 验签。
 
 依赖：
     python -m pip install -r tools/requirements.txt
@@ -34,7 +34,7 @@ except ImportError:
     )
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PUBLIC = ROOT / "app/src/main/assets/package-signing-public.pem"
+DEFAULT_PUBLIC = ROOT / "keys/package-signing-public.pem"
 
 MAGIC = b"CLPKG2"
 VERSION = 2

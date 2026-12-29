@@ -29,8 +29,8 @@ frontend/dist/
 *.clpkg
 !app/src/test/resources/*.clpkg
 
-# 官方签名私钥（只留在本机/离线环境）
-tools/keys/
+# 官方签名私钥（只留在本机/离线环境；公钥 keys/package-signing-public.pem 随仓库提交）
+/keys/*private*.pem
 
 # Python 缓存
 __pycache__/

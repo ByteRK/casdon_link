@@ -27,6 +27,9 @@ import com.example.casdonlink.profile.AuthClient
 import com.example.casdonlink.profile.LicenseHistoryStore
 import com.example.casdonlink.profile.LicenseRecord
 import com.example.casdonlink.profile.LicenseText
+import com.example.casdonlink.profile.ProfileRefreshResult
+import com.example.casdonlink.profile.ProfileSource
+import com.example.casdonlink.profile.ProfileStore
 import com.example.casdonlink.ui.applyDarkSystemBars
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +49,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var deviceStore: DeviceStore
     private lateinit var terminalSettings: TerminalSettingsStore
     private lateinit var terminalHistory: TerminalHistoryStore
+    private lateinit var profileStore: ProfileStore
     private val licenseHistory by lazy { LicenseHistoryStore(this) }
 
     private val exportLauncher = registerForActivityResult(
@@ -61,6 +65,7 @@ class SettingsActivity : AppCompatActivity() {
         deviceStore = DeviceStore(this)
         terminalSettings = TerminalSettingsStore(this)
         terminalHistory = TerminalHistoryStore(this)
+        profileStore = ProfileStore(this)
 
         findViewById<Button>(R.id.settingsBack).setOnClickListener { finish() }
         findViewById<Button>(R.id.settingsFontButton).setOnClickListener { showFontSizePicker() }
@@ -74,6 +79,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.settingsViewDiagnostics).setOnClickListener { showDiagnostics() }
         findViewById<Button>(R.id.settingsClearDiagnostics).setOnClickListener { confirmClearDiagnostics() }
         findViewById<Button>(R.id.settingsCheckAuth).setOnClickListener { checkAuthService() }
+        findViewById<Button>(R.id.settingsCheckProfiles).setOnClickListener { checkProfileUpdates() }
         findViewById<Button>(R.id.settingsCopyVersion).setOnClickListener { copyVersionInfo() }
         findViewById<Button>(R.id.settingsPrivacy).setOnClickListener { showPrivacy() }
 
@@ -126,6 +132,19 @@ class SettingsActivity : AppCompatActivity() {
             if (cache.count == 0) "暂无设备修复缓存"
             else "${cache.count} 个缓存 · ${formatByteSize(cache.bytes)}"
         findViewById<Button>(R.id.settingsClearCache).isEnabled = cache.count > 0
+
+        val profileSnapshot = profileStore.snapshot()
+        findViewById<TextView>(R.id.settingsProfileValue).text = when (profileSnapshot.source) {
+            ProfileSource.CACHE -> {
+                val updatedAt = if (profileSnapshot.updatedAt > 0) {
+                    " · " + SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(profileSnapshot.updatedAt))
+                } else {
+                    ""
+                }
+                "云端 v${profileSnapshot.configVersion} · ${profileSnapshot.profiles.size} 个机型$updatedAt"
+            }
+            ProfileSource.BUILTIN -> "内置规则 · ${profileSnapshot.profiles.size} 个机型"
+        }
 
         val recordCount = licenseHistory.count()
         findViewById<TextView>(R.id.settingsLicenseValue).text =
@@ -328,13 +347,37 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /** 手动检查云端机型规则：成功则原子更新缓存并立即生效，失败保留现有规则。 */
+    private fun checkProfileUpdates() {
+        val button = findViewById<Button>(R.id.settingsCheckProfiles)
+        val status = findViewById<TextView>(R.id.settingsProfileStatus)
+        button.isEnabled = false
+        status.text = "检查中…"
+        lifecycleScope.launch {
+            val result = profileStore.refresh()
+            if (isFinishing || isDestroyed) return@launch
+            val time = timeText()
+            status.text = when (result) {
+                is ProfileRefreshResult.Updated -> "已更新到 v${result.configVersion} · $time"
+                is ProfileRefreshResult.UpToDate -> "已是最新（v${result.configVersion}） · $time"
+                is ProfileRefreshResult.NoRelease -> "${result.message} · $time"
+                is ProfileRefreshResult.Failed -> "检查失败：${result.message}"
+            }
+            if (result is ProfileRefreshResult.Updated) {
+                toast("机型规则已更新到 v${result.configVersion}")
+            }
+            refresh()
+            button.isEnabled = true
+        }
+    }
+
     private fun copyVersionInfo() {
         val key = packageKeyId() ?: "不可用"
         val text = buildString {
             append("CasdonLink ").append(BuildConfig.VERSION_NAME)
             append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
             append("Built ").append(BuildConfig.BUILD_TIME).append('\n')
-            append("修复包签名公钥 ").append(key)
+            append("签名公钥 ").append(key)
             append(" · 容器 v").append(PackageCrypto.FORMAT_VERSION)
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -350,7 +393,8 @@ class SettingsActivity : AppCompatActivity() {
             2. 授权记录中的授权码使用 Keystore 加密；导出 JSON 会还原完整授权码，请按敏感文件保管。
             3. 设备记录、授权记录和终端命令历史仅在本机保存；终端历史不保存输出。
             4. 修复包必须通过官方签名校验才会执行；未签名或被篡改的包会被拒绝。
-            5. 清空设备记录、授权记录、命令历史和修复包缓存后无法恢复。
+            5. 机型规则会从云端获取并验签，本机只缓存通过校验的签名规则包；未联网或校验失败时使用已有缓存或内置规则。
+            6. 清空设备记录、授权记录、命令历史和修复包缓存后无法恢复。
             """.trimIndent(),
             allowShare = false
         )
@@ -359,9 +403,9 @@ class SettingsActivity : AppCompatActivity() {
     private fun packageKeyText(): String {
         val keyId = packageKeyId()
         return if (keyId == null) {
-            "修复包签名 · 公钥不可用"
+            "签名公钥不可用"
         } else {
-            "修复包签名 · 公钥 $keyId · 容器 v${PackageCrypto.FORMAT_VERSION}"
+            "签名公钥 $keyId · 修复包容器 v${PackageCrypto.FORMAT_VERSION}"
         }
     }
 

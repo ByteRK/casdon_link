@@ -49,8 +49,8 @@
 
   默认输出：
 
-  - `tools/keys/package-signing-private.pem`：私钥，**不提交 Git**，移到离线环境保管；
-  - `app/src/main/assets/package-signing-public.pem`：公钥，随 App 构建。
+  - `keys/package-signing-private.pem`：私钥，**不提交 Git**（`.gitignore` 已忽略），移到离线环境保管；
+  - `keys/package-signing-public.pem`：公钥，随仓库提交，Gradle 构建时同步进 APK `assets/package-signing-public.pem`。
 
 - 换密钥时用 `--force` 重新生成，重新构建 App，并用新私钥重新打包；旧包会因 `sigKeyId` 不匹配被拒绝。需要同时支持新旧包时，再扩展为多公钥列表。
 - 私钥丢失无法再生成能通过现有 App 验签的包；请备份。
@@ -62,13 +62,13 @@
 ```bash
 python -m pip install -r tools/requirements.txt
 
-# 目录 -> .clpkg（默认读取 tools/keys/package-signing-private.pem）
+# 目录 -> .clpkg（默认读取 keys/package-signing-private.pem）
 python tools/pack_repair_package.py --source ./my-package --output ./my-package.clpkg
 
 # 旧 ZIP -> 官方签名 .clpkg
 python tools/pack_repair_package.py --source ./old-package.zip --output ./old-package.clpkg
 
-# 解包到目录（默认用 App 内的公钥验签）
+# 解包到目录（默认用 keys/package-signing-public.pem 验签）
 python tools/unpack_repair_package.py --input ./my-package.clpkg --output-dir ./my-package
 
 # 只还原 ZIP

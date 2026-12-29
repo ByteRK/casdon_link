@@ -6,7 +6,7 @@
     python tools/pack_repair_package.py --source ./old-package.zip --output ./old-package.clpkg
 
 密钥：
-    默认读取 tools/keys/package-signing-private.pem。
+    默认读取 keys/package-signing-private.pem。
     私钥只用于签名，必须离线/受控保管，不能提交到 Git。
 
 依赖：
@@ -36,7 +36,7 @@ except ImportError:
     )
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PRIVATE = ROOT / "tools/keys/package-signing-private.pem"
+DEFAULT_PRIVATE = ROOT / "keys/package-signing-private.pem"
 
 MAGIC = b"CLPKG2"
 VERSION = 2

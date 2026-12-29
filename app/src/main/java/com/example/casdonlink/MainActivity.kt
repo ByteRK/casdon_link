@@ -34,6 +34,7 @@ import com.example.casdonlink.connection.TelnetClient
 import com.example.casdonlink.data.DeviceRecord
 import com.example.casdonlink.data.DeviceStore
 import com.example.casdonlink.data.FeatureGate
+import com.example.casdonlink.profile.ProfileStore
 import com.example.casdonlink.ui.applyDarkSystemBars
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         deviceStore = DeviceStore(this)
+        // 启动时后台刷新云端机型规则；失败不影响首页，继续使用已有缓存或内置规则。
+        lifecycleScope.launch { ProfileStore(applicationContext).refresh() }
         setUpTitleGesture()
         setUpRecentDevices()
         renderRecentDevices()

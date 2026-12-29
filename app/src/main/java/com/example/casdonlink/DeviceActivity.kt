@@ -31,6 +31,7 @@ import com.example.casdonlink.profile.FileCheck
 import com.example.casdonlink.profile.LicenseText
 import com.example.casdonlink.profile.ProfileMatcher
 import com.example.casdonlink.profile.ProfileProbe
+import com.example.casdonlink.profile.ProfileRefreshResult
 import com.example.casdonlink.profile.ProfileStore
 import com.example.casdonlink.ui.StatusGaugeView
 import com.example.casdonlink.ui.applyDarkSystemBars
@@ -58,6 +59,8 @@ class DeviceActivity : AppCompatActivity() {
     /** 完整功能模式下人工选择的机型；重连后仍保留，重新进入设备页时自动识别。 */
     private var manualProfile: DeviceProfile? = null
     private var detecting = false
+    /** 机型识别期间云端规则更新过，识别结束后需要按新规则再识别一次。 */
+    private var profileReloadPending = false
     /** 连接丢失后停留在本页，等用户重试或返回，不再直接退回首页。 */
     private var lost = false
     /** 设备当前授权摘要（已授权 + 脱敏授权码 / 未授权 / 无法解析）。 */
@@ -84,6 +87,7 @@ class DeviceActivity : AppCompatActivity() {
         session = active
         boundSession = active
         profiles = ProfileStore(this).load()
+        refreshProfiles()
         findViewById<TextView>(R.id.deviceTitle).text = DeviceSessionHolder.host
         renderConnectionState("已连接")
         applyFeatureGate()
@@ -514,15 +518,16 @@ class DeviceActivity : AppCompatActivity() {
         }
         val active = session ?: return
         if (detecting) return
+        val currentProfiles = profiles
         // 重新识别时清空旧摘要，避免显示上一机型/上一次连接的授权状态。
         licenseSummary = null
         licenseLoadingFor = null
-        if (profiles.isEmpty()) {
+        if (currentProfiles.isEmpty()) {
             profileState = ProfileState.Unknown
             renderProfileState()
             return
         }
-        val plan = ProfileProbe.build(profiles)
+        val plan = ProfileProbe.build(currentProfiles)
         if (plan.checks.isEmpty()) {
             profileState = ProfileState.Unknown
             renderProfileState()
@@ -540,7 +545,7 @@ class DeviceActivity : AppCompatActivity() {
                 if (checks.size != plan.checks.size) {
                     throw IllegalStateException("机型特征读取不完整（${checks.size}/${plan.checks.size}）")
                 }
-                val selection = ProfileMatcher.select(profiles, checks)
+                val selection = ProfileMatcher.select(currentProfiles, checks)
                 // 探测期间用户可能手动选了机型，人工选择优先，不被后台结果覆盖。
                 if (manualProfile == null) {
                     profileState = selection.selected?.let {
@@ -558,6 +563,29 @@ class DeviceActivity : AppCompatActivity() {
                 Diagnostics.log("机型识别失败：${error.javaClass.simpleName}: ${error.message}")
             } finally {
                 detecting = false
+                renderProfileState()
+                if (profileReloadPending) {
+                    profileReloadPending = false
+                    detectProfile()
+                }
+            }
+        }
+    }
+
+    /** 后台拉取云端机型规则；成功后热更新规则列表并按需重新识别当前设备。 */
+    private fun refreshProfiles() {
+        lifecycleScope.launch {
+            val result = ProfileStore(this@DeviceActivity).refresh()
+            if (result !is ProfileRefreshResult.Updated || closing || isFinishing || isDestroyed) return@launch
+            val store = ProfileStore(this@DeviceActivity)
+            profiles = store.load()
+            manualProfile = manualProfile?.let { old -> profiles.firstOrNull { it.id == old.id } }
+            Diagnostics.log("已加载云端机型规则 v${result.configVersion}（${result.profileCount} 个机型）")
+            if (detecting) {
+                profileReloadPending = true
+            } else if (manualProfile != null || (session != null && !lost)) {
+                detectProfile()
+            } else {
                 renderProfileState()
             }
         }

@@ -309,7 +309,7 @@
 
 - [ ] 为 `DeviceStore`、`LicenseHistory`、`PackageImporter`、`PhoneHttpServer` 路径编码等补单元测试。
 - [ ] 增加 fake Telnet 服务器，覆盖连接、机型探测、授权读写、重启等待、修复包执行。
-- [ ] 增加 GitHub Actions：`assembleDebug`、`testDebugUnitTest`、`lintDebug`。
+- [x] 增加 GitHub Actions：标签推送自动执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`、`assembleRelease`，并发布 GitHub Release。
 - [ ] 关键流程（授权、修复包、文件上传）保留真机验证记录到 `docs/test-evidence-*`。
 - 验收：PR 自动跑构建与测试；核心流程有回归用例。
 

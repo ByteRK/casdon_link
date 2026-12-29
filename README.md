@@ -9,12 +9,12 @@
 - **文件管理**：浏览目录树，并尽可能支持查看文本、上传、下载、删除和重命名。只读文件系统及目录权限可能限制写操作。
 - **终端模式**：从设备页面切换到交互式 Shell，查看命令输出并继续输入命令。
 - **设备修复**：导入官方签名的 `.clpkg` 文件（内含 ZIP 清单，导入时无需密码）；App 先验 RSA 签名，再解密并检查清单与文件，按清单顺序逐条传输文件或执行脚本；未签名/被篡改的包会被拒绝。界面只展示步骤标题与状态圆点（待执行 / 执行中 / 成功 / 失败），标题过长时跑马灯滚动，失败时在标题下方显示错误原因。执行开始后不提供主动停止，失败后可选择“从失败处继续”或“从头开始”。
-- **机型规则**：连接设备后用内置的只读文件探测识别机型，命中时在设备 IP 旁显示机型名；未命中显示“未知机型”，完整功能模式下可手动选择机型。
+- **机型规则**：启动/连接时从云端拉取签名机型规则包，验签并缓存后立即生效；无网络、验签失败或版本降级时保留上一份有效缓存，无缓存回退内置规则。连接设备后用只读文件探测识别机型，命中时在设备 IP 旁显示机型名；未命中显示“未知机型”，完整功能模式下可手动选择机型。
 - **授权码**：命中带授权配置的机型后进入独立授权页，读取当前授权与网卡 MAC，向 `MacToAuthCode` 平台申请授权码，写入设备授权文件、读回校验、`sync` 并重启，等待设备重新上线；操作结果写入本地记录，可在设置页导出完整 JSON。当前授权卡片支持二次确认后清除授权码并重启。
 - **快捷操作**：机型规则可配置分组动作队列，仅完整功能模式可见；支持危险操作二次确认、逐条执行、输出查看与停止。
 - **设置与维护**：首页右上角齿轮进入设置页；集中终端字号/命令历史、设备记录与密码清理、设备修复缓存、授权记录查看/导出/清空、诊断日志、授权服务检测、签名公钥/版本与隐私说明。完整功能仍保持标题 6 连击手势，不在设置页暴露解锁入口。
 
-> 当前内置规则来自 `assets/profiles.json`；Z200Muse 的授权文件为 `/userdata/devices.xml`，CIOT 系列机型为 `/userdata/license.txt`。规则匹配只检查文件是否存在/可执行，不执行规则中的任意识别命令。
+> 机型规则优先使用云端签名包（设置页可手动检查更新），内置 `assets/profiles.json` 作为离线兜底；Z200Muse 的授权文件为 `/userdata/devices.xml`，CIOT 系列机型为 `/userdata/license.txt`。规则匹配只检查文件是否存在/可执行，不执行规则中的任意识别命令。
 
 ## 页面与视觉
 
@@ -29,7 +29,7 @@
 5. **设备修复**：文件信息、步骤状态列表与进度及执行结果。
 6. **授权码**：机型/PID/MAC/当前授权、写入/清除确认与执行进度；授权记录统一在设置页查看/导出。
 7. **快捷操作**：按机型规则分组展示调试动作，执行时展示状态与命令输出。
-8. **设置**：终端字号/历史、设备记录与密码清理、设备修复缓存、授权记录、诊断日志、授权服务检测、签名公钥与版本信息。
+8. **设置**：终端字号/历史、设备记录与密码清理、设备修复缓存、机型规则检查更新、授权记录、诊断日志、授权服务检测、签名公钥与版本信息。
 
 ## 使用边界
 
@@ -46,7 +46,7 @@
 ```bash
 python -m pip install -r tools/requirements.txt
 
-# 目录 -> 官方签名 .clpkg（默认读取 tools/keys/package-signing-private.pem）
+# 目录 -> 官方签名 .clpkg（默认读取 keys/package-signing-private.pem）
 python tools/pack_repair_package.py --source ./my-package --output ./my-package.clpkg
 
 # 旧 ZIP -> 官方签名 .clpkg
@@ -56,7 +56,7 @@ python tools/pack_repair_package.py --source ./old-package.zip --output ./old-pa
 python tools/unpack_repair_package.py --input ./my-package.clpkg --output-dir ./my-package
 ```
 
-签名私钥必须离线保管；公钥在 `app/src/main/assets/package-signing-public.pem`。格式与安全边界见 [PACKAGE_FORMAT.md](docs/PACKAGE_FORMAT.md)。示例清单：
+签名密钥统一放在仓库根目录 `keys/`：`keys/package-signing-private.pem` 为私钥，必须离线/受控保管且已被 `.gitignore` 忽略；`keys/package-signing-public.pem` 为修复包与机型规则共用的公钥，随仓库提交并在构建时打入 App。格式与安全边界见 [PACKAGE_FORMAT.md](docs/PACKAGE_FORMAT.md)。示例清单：
 
 ```json
 {
@@ -73,4 +73,3 @@ python tools/unpack_repair_package.py --input ./my-package.clpkg --output-dir ./
 ```
 
 文件步骤要求目标设备可通过局域网访问手机临时 HTTP 地址。建议把目标设置到 `/userdata` 等设备确认可写的位置；`/tmp` 为临时存储，重启后通常清空。
-
