@@ -23,7 +23,7 @@ val buildTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(buildM
 //   MAJOR 不兼容变更 / MINOR 新增功能 / PATCH 修复、样式与重构；一批改动按其中最高级别递增。
 val appMajor = 3
 val appMinor = 6
-val appPatch = 3
+val appPatch = 4
 val appVersionName = "$appMajor.$appMinor.$appPatch"
 // versionCode 由版本名派生，避免两者不同步：MAJOR*10000 + MINOR*100 + PATCH。
 val appVersionCode = appMajor * 10000 + appMinor * 100 + appPatch
