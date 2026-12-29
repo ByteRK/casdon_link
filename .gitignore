@@ -32,6 +32,12 @@ frontend/dist/
 # 官方签名私钥（只留在本机/离线环境；公钥 keys/package-signing-public.pem 随仓库提交）
 /keys/*private*.pem
 
+# Android 发布签名配置与 keystore（只保存在本机 / CI Secrets）
+keystore.properties
+*.jks
+*.keystore
+/keys/*.p12
+
 # Python 缓存
 __pycache__/
 *.py[cod]

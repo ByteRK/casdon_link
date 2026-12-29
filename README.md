@@ -73,3 +73,18 @@ python tools/unpack_repair_package.py --input ./my-package.clpkg --output-dir ./
 ```
 
 文件步骤要求目标设备可通过局域网访问手机临时 HTTP 地址。建议把目标设置到 `/userdata` 等设备确认可写的位置；`/tmp` 为临时存储，重启后通常清空。
+
+## APK 发布签名
+
+本地在仓库根目录创建 `keystore.properties`（已被 `.gitignore` 忽略，不要提交）：
+
+```properties
+storeFile=<keystore 文件绝对路径，使用正斜杠>
+storePassword=<keystore 密码>
+keyAlias=<签名别名>
+keyPassword=<密钥密码，通常与 keystore 密码相同>
+```
+
+配置后执行 `./gradlew :app:assembleRelease` 即可生成已签名的 release APK。未配置时 release APK 保持未签名，debug 构建不受影响。
+
+GitHub Actions 发布签名使用同名仓库 Secrets：`ANDROID_KEYSTORE_BASE64`（keystore 文件 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；未配置时工作流仍会构建未签名 release APK。

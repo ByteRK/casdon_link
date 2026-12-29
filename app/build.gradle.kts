@@ -2,6 +2,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -23,7 +24,7 @@ val buildTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(buildM
 //   MAJOR 不兼容变更 / MINOR 新增功能 / PATCH 修复、样式与重构；一批改动按其中最高级别递增。
 val appMajor = 3
 val appMinor = 6
-val appPatch = 4
+val appPatch = 5
 val appVersionName = "$appMajor.$appMinor.$appPatch"
 // versionCode 由版本名派生，避免两者不同步：MAJOR*10000 + MINOR*100 + PATCH。
 val appVersionCode = appMajor * 10000 + appMinor * 100 + appPatch
@@ -37,6 +38,31 @@ val authBaseUrlOverride = (project.findProperty("authBaseUrl") as String?).orEmp
 val profileBaseUrlOverride = (project.findProperty("profileBaseUrl") as String?).orEmpty()
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
+
+// Android release 签名：本地从仓库根目录 keystore.properties 读取（已忽略），
+// CI 从 ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD 读取。
+val signingProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun signingSetting(name: String, env: String): String? =
+    signingProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(env)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStorePath = signingSetting("storeFile", "ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = signingSetting("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingSetting("keyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingSetting("keyPassword", "ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+if (hasReleaseSigning && !rootProject.file(releaseStorePath!!).isFile) {
+    throw GradleException("找不到 release 签名文件：$releaseStorePath")
+}
 
 // 统一签名密钥目录：公私钥都在仓库根目录 keys/；私钥由 .gitignore 忽略。
 // 构建时只把公钥同步进生成的 assets 目录，避免把私钥打进 APK。
@@ -87,6 +113,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -94,6 +131,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
